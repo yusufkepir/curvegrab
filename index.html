@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>curvegrab — Open-Source Scientific Plot Digitizer</title>
+  <style>
+    :root { --bg:#060e1a; --panel:#0d1a2c; --border:rgba(56,189,248,0.25); --text:#e2eef8; --muted:#8da5bc; --cyan:#38bdf8; --emerald:#10b981; --amber:#f59e0b; --rose:#f43f5e; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+    header { padding:12px 20px; background:#091424; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+    header h1 { font-size:18px; color:var(--cyan); letter-spacing:0.06em; }
+    header p { font-size:12px; color:var(--muted); }
+    .pill { font-size:11.5px; padding:5px 10px; border-radius:999px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7; font-weight:700; }
+    main { flex:1; display:grid; grid-template-columns:305px 1fr 295px; }
+    @media (max-width:1000px) { main { grid-template-columns:1fr; } }
+    aside { background:var(--panel); padding:15px; border-right:1px solid var(--border); overflow-y:auto; }
+    aside.right { border-right:none; border-left:1px solid var(--border); }
+    .kicker { font-size:10.5px; font-weight:800; letter-spacing:0.1em; color:var(--cyan); text-transform:uppercase; margin-bottom:7px; }
+    .group { margin-bottom:15px; }
+    input[type="number"], button { padding:8px 10px; border-radius:7px; border:1px solid var(--border); background:#11223a; color:var(--text); font-size:12.5px; font-weight:600; }
+    button { width:100%; cursor:pointer; transition:filter 0.14s ease; }
+    button:hover { filter:brightness(1.12); }
+    button.primary { background:linear-gradient(135deg,#0284c7,#0ea5e9); border-color:#38bdf8; color:#fff; font-weight:800; }
+    button.emerald { background:rgba(16,185,129,0.18); border-color:var(--emerald); color:#d1fae5; }
+    button.amber { background:rgba(245,158,11,0.18); border-color:var(--amber); color:#fef3c7; }
+    button.active { outline:2px solid var(--cyan); background:rgba(56,189,248,0.22); }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .chk-row { display:flex; gap:14px; font-size:12px; color:var(--muted); margin-top:6px; }
+    .stage { background:#050c16; padding:16px; display:flex; flex-direction:column; align-items:center; gap:10px; overflow:auto; }
+    .status-strip { width:100%; max-width:860px; padding:9px 13px; border-radius:8px; background:#0d1c30; border:1px solid var(--border); font-size:12.5px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    #plot-canvas { max-width:100%; border-radius:8px; background:#fff; cursor:crosshair; box-shadow:0 12px 34px rgba(0,0,0,0.55); }
+    .data-table { width:100%; border-collapse:collapse; font-family:Consolas,monospace; font-size:11.5px; }
+    .data-table th, .data-table td { padding:4px 6px; border-bottom:1px solid rgba(56,189,248,0.14); text-align:right; }
+    .data-table th { color:var(--cyan); text-align:right; }
+    .table-wrap { max-height:360px; overflow-y:auto; background:#0a1524; border-radius:7px; border:1px solid var(--border); padding:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CURVEGRAB — Open-Source Scientific Plot Digitizer</h1>
+      <p>Extract CSV &amp; Python data from paper figures · 4-Point Linear/Log Calibration · Auto Color-Trace · Ctrl+V Paste</p>
+    </div>
+    <span class="pill">🔒 100% Browser-Only · MIT Open Source</span>
+  </header>
+
+  <main>
+    <aside>
+      <div class="group">
+        <div class="kicker">1. Load Plot Image</div>
+        <button id="btn-sample" class="emerald" style="margin-bottom:7px;">📊 Load Sample Scientific Plot</button>
+        <input id="file-in" type="file" accept="image/*" style="display:none;" />
+        <button id="btn-upload">📁 Upload Image (or Press Ctrl+V)</button>
+      </div>
+
+      <div class="group">
+        <div class="kicker">2. Axis Calibration Values</div>
+        <div class="grid2" style="margin-bottom:6px;">
+          <label style="font-size:11px; color:#8da5bc;">X1 (Left)<input id="val-x1" type="number" step="any" value="0" style="width:100%; margin-top:3px;" /></label>
+          <label style="font-size:11px; color:#8da5bc;">X2 (Right)<input id="val-x2" type="number" step="any" value="12" style="width:100%; margin-top:3px;" /></label>
+          <label style="font-size:11px; color:#8da5bc;">Y1 (Bottom)<input id="val-y1" type="number" step="any" value="0" style="width:100%; margin-top:3px;" /></label>
+          <label style="font-size:11px; color:#8da5bc;">Y2 (Top)<input id="val-y2" type="number" step="any" value="350" style="width:100%; margin-top:3px;" /></label>
+        </div>
+        <div class="chk-row">
+          <label><input id="chk-logx" type="checkbox" /> Log₁₀ X</label>
+          <label><input id="chk-logy" type="checkbox" /> Log₁₀ Y</label>
+        </div>
+        <button id="btn-cal" class="amber" style="margin-top:8px;">🎯 Calibrate 4 Axis Points (X1,X2,Y1,Y2)</button>
+      </div>
+
+      <div class="group">
+        <div class="kicker">3. Extract Curve Points</div>
+        <div class="grid2" style="margin-bottom:7px;">
+          <button id="btn-manual" class="active">✚ Manual Click</button>
+          <button id="btn-auto" class="emerald">✨ Auto-Trace Color</button>
+        </div>
+        <label style="font-size:11px; color:#8da5bc; display:block; margin-bottom:7px;">
+          Color Tolerance: <span id="tol-val">55</span>
+          <input id="tol-slider" type="range" min="15" max="120" value="55" style="width:100%;" />
+        </label>
+        <div class="grid2">
+          <button id="btn-undo">↩ Undo</button>
+          <button id="btn-clear">🗑 Clear Points</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="kicker">4. Export Data</div>
+        <button id="btn-csv" class="primary" style="margin-bottom:7px;">⬇ Download CSV (x, y)</button>
+        <button id="btn-py">🐍 Copy Python / Matplotlib Code</button>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="status-strip">
+        <span id="status-msg" style="color:#fde68a; font-weight:700;">Ready — Click "Auto-Trace Color" then click the blue curve, or click manually!</span>
+        <span id="cursor-coords" style="font-family:Consolas,monospace; color:#38bdf8;">X: — , Y: —</span>
+      </div>
+      <canvas id="plot-canvas" width="840" height="500"></canvas>
+    </section>
+
+    <aside class="right">
+      <div class="kicker">EXTRACTED DATA (<span id="pt-count">0</span> POINTS)</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>X</th><th>Y</th></tr></thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+      <p id="copy-toast" style="font-size:12px; color:#34d399; margin-top:10px; min-height:18px;"></p>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { pixelToData, autoTraceCurve, formatCSV, formatPythonSnippet } from './js/digitizerCore.js';
+
+    const canvas = document.getElementById('plot-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    let img = null;
+    let rawImageData = null;
+    let mode = 'manual'; // 'cal' | 'manual' | 'auto'
+    let calStep = 0; // 0:X1, 1:X2, 2:Y1, 3:Y2
+    const cal = { x1Px: 95, x2Px: 790, y1Px: 430, y2Px: 55, x1Val: 0, x2Val: 12, y1Val: 0, y2Val: 350, logX: false, logY: false };
+    let points = [];
+
+    function syncCalInputs() {
+      cal.x1Val = parseFloat(document.getElementById('val-x1').value) || 0;
+      cal.x2Val = parseFloat(document.getElementById('val-x2').value) || 1;
+      cal.y1Val = parseFloat(document.getElementById('val-y1').value) || 0;
+      cal.y2Val = parseFloat(document.getElementById('val-y2').value) || 1;
+      cal.logX = document.getElementById('chk-logx').checked;
+      cal.logY = document.getElementById('chk-logy').checked;
+    }
+
+    function makeSamplePlot() {
+      const c = document.createElement('canvas');
+      c.width = 840; c.height = 500;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 840, 500);
+      // Grid
+      g.strokeStyle = '#e2e8f0'; g.lineWidth = 1;
+      for (let x = 95; x <= 790; x += 69.5) { g.beginPath(); g.moveTo(x, 55); g.lineTo(x, 430); g.stroke(); }
+      for (let y = 55; y <= 430; y += 53.5) { g.beginPath(); g.moveTo(95, y); g.lineTo(790, y); g.stroke(); }
+      // Axes
+      g.strokeStyle = '#0f172a'; g.lineWidth = 2.5;
+      g.strokeRect(95, 55, 695, 375);
+
+      // Known ground-truth impact-like curve: y = 310 * sin(pi * x / 12) * (1 + 0.08*sin(2*x))
+      g.strokeStyle = '#0284c7'; g.lineWidth = 4; g.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const xv = (i / 200) * 12;
+        const yv = 310 * Math.sin((Math.PI * xv) / 12) * (1 + 0.08 * Math.sin(2.2 * xv));
+        const px = 95 + (xv / 12) * 695;
+        const py = 430 - (yv / 350) * 375;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+
+      g.fillStyle = '#0f172a'; g.font = 'bold 17px Segoe UI, sans-serif';
+      g.fillText('Sample Scientific Plot — Force (N) vs Time (ms) [Pre-Calibrated]', 165, 34);
+      g.font = '13px Consolas, monospace';
+      g.fillText('0', 90, 452); g.fillText('12', 782, 452);
+      g.fillText('0', 74, 434); g.fillText('350', 58, 60);
+
+      const im = new Image();
+      im.onload = () => {
+        img = im;
+        points = [];
+        cal.x1Px = 95; cal.x2Px = 790; cal.y1Px = 430; cal.y2Px = 55;
+        document.getElementById('val-x1').value = 0;
+        document.getElementById('val-x2').value = 12;
+        document.getElementById('val-y1').value = 0;
+        document.getElementById('val-y2').value = 350;
+        draw();
+        setMode('auto');
+        document.getElementById('status-msg').textContent = 'Sample plot pre-calibrated! Click anywhere on the blue curve to Auto-Trace it.';
+      };
+      im.src = c.toDataURL('image/png');
+    }
+
+    function draw() {
+      if (!img) return;
+      const scale = Math.min(860 / img.width, 540 / img.height, 1);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      rawImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+      // Draw calibration markers
+      const drawMark = (x, y, lbl, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
+        ctx.fillStyle = col; ctx.font = 'bold 11px Consolas, monospace';
+        ctx.fillText(lbl, x + 6, y - 6);
+      };
+      drawMark(cal.x1Px, cal.y1Px, 'X1/Y1', '#f59e0b');
+      drawMark(cal.x2Px, cal.y1Px, 'X2', '#f59e0b');
+      drawMark(cal.x1Px, cal.y2Px, 'Y2', '#f59e0b');
+
+      // Draw extracted points
+      for (const p of points) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath(); ctx.arc(p.px, p.py, 3.8, 0, Math.PI * 2); ctx.fill();
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      document.getElementById('pt-count').textContent = points.length;
+      const sorted = [...points].sort((a, b) => a.x - b.x);
+      document.getElementById('data-tbody').innerHTML = sorted
+        .map((p, i) => `<tr><td>${i + 1}</td><td>${p.x.toPrecision(5)}</td><td>${p.y.toPrecision(5)}</td></tr>`)
+        .join('');
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('btn-manual').classList.toggle('active', m === 'manual');
+      document.getElementById('btn-auto').classList.toggle('active', m === 'auto');
+      document.getElementById('btn-cal').classList.toggle('active', m === 'cal');
+      if (m === 'cal') {
+        calStep = 0;
+        document.getElementById('status-msg').textContent = 'Calibration 1/4: Click X1 (left end of X-axis)';
+      } else if (m === 'auto') {
+        document.getElementById('status-msg').textContent = 'Auto-Trace Mode: Click directly on any colored curve to extract all points!';
+      } else {
+        document.getElementById('status-msg').textContent = 'Manual Mode: Click along the curve to record exact (X, Y) points.';
+      }
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!img) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const py = (e.clientY - rect.top) * (canvas.height / rect.height);
+      syncCalInputs();
+      try {
+        const d = pixelToData(px, py, cal);
+        document.getElementById('cursor-coords').textContent = `X: ${d.x.toPrecision(4)} , Y: ${d.y.toPrecision(4)}`;
+      } catch (_) {}
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (!img) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = Math.round((e.clientX - rect.left) * (canvas.width / rect.width));
+      const py = Math.round((e.clientY - rect.top) * (canvas.height / rect.height));
+      syncCalInputs();
+
+      if (mode === 'cal') {
+        const prompts = [
+          'Calibration 2/4: Click X2 (right end of X-axis)',
+          'Calibration 3/4: Click Y1 (bottom of Y-axis)',
+          'Calibration 4/4: Click Y2 (top of Y-axis)',
+          'Calibration complete! Click Auto-Trace or Manual Click to extract data.'
+        ];
+        if (calStep === 0) cal.x1Px = px;
+        else if (calStep === 1) cal.x2Px = px;
+        else if (calStep === 2) cal.y1Px = py;
+        else if (calStep === 3) cal.y2Px = py;
+        document.getElementById('status-msg').textContent = prompts[calStep];
+        calStep++;
+        if (calStep >= 4) setMode('manual');
+        draw();
+      } else if (mode === 'auto') {
+        const idx = (py * canvas.width + px) * 4;
+        const rgb = [rawImageData.data[idx], rawImageData.data[idx + 1], rawImageData.data[idx + 2]];
+        const tol = Number(document.getElementById('tol-slider').value);
+        const traced = autoTraceCurve(rawImageData.data, canvas.width, canvas.height, cal, rgb, tol, 70);
+        points = traced;
+        document.getElementById('status-msg').textContent = `Auto-Traced ${traced.length} points from rgb(${rgb.join(',')})!`;
+        draw();
+      } else {
+        const d = pixelToData(px, py, cal);
+        points.push({ px, py, x: d.x, y: d.y });
+        draw();
+      }
+    });
+
+    function loadImageFile(file) {
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        const im = new Image();
+        im.onload = () => { img = im; points = []; draw(); setMode('cal'); };
+        im.src = ev.target.result;
+      };
+      r.readAsDataURL(file);
+    }
+
+    document.getElementById('btn-sample').onclick = makeSamplePlot;
+    document.getElementById('btn-upload').onclick = () => document.getElementById('file-in').click();
+    document.getElementById('file-in').onchange = (e) => loadImageFile(e.target.files[0]);
+    window.addEventListener('paste', (e) => {
+      for (const item of e.clipboardData?.items || []) {
+        if (item.type.startsWith('image/')) loadImageFile(item.getAsFile());
+      }
+    });
+
+    document.getElementById('btn-cal').onclick = () => setMode('cal');
+    document.getElementById('btn-manual').onclick = () => setMode('manual');
+    document.getElementById('btn-auto').onclick = () => setMode('auto');
+    document.getElementById('tol-slider').oninput = (e) => { document.getElementById('tol-val').textContent = e.target.value; };
+    document.getElementById('btn-undo').onclick = () => { points.pop(); draw(); };
+    document.getElementById('btn-clear').onclick = () => { points = []; draw(); };
+
+    document.getElementById('btn-csv').onclick = () => {
+      if (!points.length) return;
+      const blob = new Blob([formatCSV(points)], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.download = 'curvegrab_data.csv';
+      a.href = URL.createObjectURL(blob);
+      a.click();
+    };
+
+    document.getElementById('btn-py').onclick = async () => {
+      if (!points.length) return;
+      await navigator.clipboard.writeText(formatPythonSnippet(points));
+      document.getElementById('copy-toast').textContent = '✓ Python / Matplotlib script copied to clipboard!';
+      setTimeout(() => { document.getElementById('copy-toast').textContent = ''; }, 2500);
+    };
+
+    makeSamplePlot();
+  </script>
+</body>
+</html>

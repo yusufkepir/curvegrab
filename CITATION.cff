@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use curvegrab to digitize literature plots, please cite it as below."
+title: "curvegrab: Zero-Dependency Open-Source Scientific Plot Digitizer"
+version: "1.0.0"
+date-released: "2026-12-23"
+license: MIT
+authors:
+  - family-names: "Kepir"
+    given-names: "Yusuf"
+repository-code: "https://github.com/yusufkepir/curvegrab"
+keywords:
+  - plot digitizer
+  - data extraction
+  - scientific figures
+  - open science
